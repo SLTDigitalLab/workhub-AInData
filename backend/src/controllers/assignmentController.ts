@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import { Assignment } from '../models/Assignment';
 import { Project } from '../models/Project';
 import User from '../models/User';
 import { appCache } from '../utils/cache';
+import { sendEmail } from '../utils/emailService';
 
 // GET /api/assignments - Optimized Caching & Lean Queries
 export const getAssignments = async (req: Request, res: Response): Promise<void> => {
@@ -59,7 +61,7 @@ export const getAssignments = async (req: Request, res: Response): Promise<void>
 };
 
 // POST /api/assignments
-export const createAssignment = async (req: Request, res: Response): Promise<void> => {
+export const createAssignment = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const {
       projectId,
@@ -97,6 +99,19 @@ export const createAssignment = async (req: Request, res: Response): Promise<voi
     }
     if (!user) {
       res.status(404).json({ success: false, message: 'Selected user not found' });
+      return;
+    }
+
+    // Supervisors (PERMANENT_STAFF) can only assign interns under their own supervision
+    if (
+      req.user?.role === 'PERMANENT_STAFF' &&
+      user.role === 'INTERN' &&
+      user.supervisorId !== req.user.userId
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'You can only assign interns who are registered under your supervision.',
+      });
       return;
     }
 
@@ -145,6 +160,13 @@ export const createAssignment = async (req: Request, res: Response): Promise<voi
     // Update project member count
     project.assignedMembersCount = await Assignment.countDocuments({ projectId: project.projectId });
     await project.save();
+
+    await sendEmail({
+      to: user.email,
+      subject: `Project assigned: ${project.name}`,
+      heading: 'New project assignment',
+      text: `Hello ${user.fullName},\n\nYou have been assigned to the project "${project.name}" as ${assignmentRole}.\n\nStart Date: ${startDate}${expectedEndDate ? `\nEnd Date: ${expectedEndDate}` : ''}`,
+    });
 
     // Invalidate caches
     appCache.invalidate('assignments');

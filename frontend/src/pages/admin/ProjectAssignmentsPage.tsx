@@ -39,6 +39,7 @@ import {
 } from '../../components/common';
 import { useAuth } from '../../hooks/useAuth';
 import { ADMIN_NAVIGATION } from '../../config/adminNavigation';
+import { STAFF_NAVIGATION } from '../../config/staffNavigation';
 import { CreateAssignmentDrawer } from './components/CreateAssignmentDrawer';
 import { AssignmentDetailsDrawer } from './components/AssignmentDetailsDrawer';
 import { EditAssignmentDrawer } from './components/EditAssignmentDrawer';
@@ -215,7 +216,7 @@ export default function ProjectAssignmentsPage() {
   const userDisplay: UserDisplayInfo = {
     name: user?.fullName || 'Akila Liyanage',
     email: user?.email || 'admin@aidata.com',
-    roleLabel: 'Administrator',
+    roleLabel: user?.role === 'PERMANENT_STAFF' ? 'Supervisor' : 'Administrator',
   };
 
   const handleLogout = async () => {
@@ -231,11 +232,11 @@ export default function ProjectAssignmentsPage() {
 
   return (
     <DashboardLayout
-      navigation={ADMIN_NAVIGATION}
+      navigation={user?.role === 'PERMANENT_STAFF' ? STAFF_NAVIGATION : ADMIN_NAVIGATION}
       user={userDisplay}
       notificationsCount={1}
       onNotificationClick={() => {}}
-      onProfileClick={() => navigate('/admin/profile')}
+      onProfileClick={() => navigate(user?.role === 'PERMANENT_STAFF' ? '/staff/profile' : '/admin/profile')}
       onLogoutClick={handleLogout}
     >
       {/* ── Page Header ────────────────────────────────────────── */}
@@ -243,7 +244,10 @@ export default function ProjectAssignmentsPage() {
         title="Project Assignments"
         description="Allocate Permanent Staff and Intern members to programme projects and oversee team responsibility distribution."
         breadcrumbs={[
-          { label: 'Administration', path: '/admin/dashboard' },
+          {
+            label: user?.role === 'PERMANENT_STAFF' ? 'Staff Workspace' : 'Administration',
+            path: user?.role === 'PERMANENT_STAFF' ? '/staff/dashboard' : '/admin/dashboard',
+          },
           { label: 'Project Assignments' },
         ]}
         badge={<Badge variant="blue">Resource Allocation</Badge>}

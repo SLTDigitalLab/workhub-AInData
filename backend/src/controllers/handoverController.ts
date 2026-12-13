@@ -1,4 +1,5 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import User from '../models/User';
 import { Project } from '../models/Project';
 import { Assignment } from '../models/Assignment';
@@ -81,9 +82,11 @@ export interface ActiveCandidate {
  * @route   GET /api/handover/summary
  * @access  Private (Admin)
  */
-export const getHandoverSummary = async (_req: Request, res: Response): Promise<void> => {
+export const getHandoverSummary = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const cacheKey = 'handover_summary';
+    const isSupervisor = req.user?.role === 'PERMANENT_STAFF';
+    const supervisorUserId = req.user?.userId || '';
+    const cacheKey = isSupervisor ? `handover_summary_${supervisorUserId}` : 'handover_summary';
     const cachedData = appCache.get<any>(cacheKey);
     if (cachedData) {
       res.status(200).json(cachedData);
@@ -97,19 +100,28 @@ export const getHandoverSummary = async (_req: Request, res: Response): Promise<
       Assignment.find().lean(),
     ]);
 
-    // Offboarded / Inactive users
-    const inactiveUsers = allUsers.filter(
-      (u) =>
+    // Offboarded / Inactive users (Supervisors only see their own supervised interns)
+    const inactiveUsers = allUsers.filter((u) => {
+      const isDeparted =
         u.accountStatus === 'INACTIVE' ||
         u.accountStatus === 'REJECTED' ||
         Boolean(u.offboardedAt) ||
-        Boolean(u.offboardReason)
-    );
+        Boolean(u.offboardReason);
+      if (!isDeparted) return false;
+      if (isSupervisor) {
+        return u.role === 'INTERN' && u.supervisorId === supervisorUserId;
+      }
+      return true;
+    });
 
-    // Active eligible candidates for reassignment (excluding Admins)
-    const activeUsers = allUsers.filter(
-      (u) => u.accountStatus === 'ACTIVE' && u.role !== 'ADMIN'
-    );
+    // Active eligible candidates for reassignment (Supervisors see only their own active interns + themselves)
+    const activeUsers = allUsers.filter((u) => {
+      if (u.accountStatus !== 'ACTIVE' || u.role === 'ADMIN') return false;
+      if (isSupervisor) {
+        return (u.role === 'INTERN' && u.supervisorId === supervisorUserId) || u.userId === supervisorUserId;
+      }
+      return true;
+    });
 
     // Calculate active candidates' existing load
     const activeCandidates: ActiveCandidate[] = activeUsers.map((u) => {
@@ -315,7 +327,7 @@ export const getHandoverSummary = async (_req: Request, res: Response): Promise<
  * @route   POST /api/handover/reassign
  * @access  Private (Admin)
  */
-export const reassignWork = async (req: Request, res: Response): Promise<void> => {
+export const reassignWork = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const {
       fromUserId,
@@ -353,6 +365,25 @@ export const reassignWork = async (req: Request, res: Response): Promise<void> =
         message: `Replacement user ${toUser.fullName} is not ACTIVE. Tasks can only be reassigned to active personnel.`,
       });
       return;
+    }
+
+    if (req.user?.role === 'PERMANENT_STAFF') {
+      if (fromUser.role !== 'INTERN' || fromUser.supervisorId !== req.user.userId) {
+        res.status(403).json({
+          success: false,
+          message: 'You can only hand over work from interns registered under your supervision.',
+        });
+        return;
+      }
+      const isOwnIntern = toUser.role === 'INTERN' && toUser.supervisorId === req.user.userId;
+      const isSelf = toUser.userId === req.user.userId;
+      if (!isOwnIntern && !isSelf) {
+        res.status(403).json({
+          success: false,
+          message: 'You can only reassign work to yourself or interns under your supervision.',
+        });
+        return;
+      }
     }
 
     const handoverDateStr = new Date().toISOString().split('T')[0];
@@ -459,7 +490,7 @@ export const reassignWork = async (req: Request, res: Response): Promise<void> =
  * @route   POST /api/handover/offboard
  * @access  Private (Admin)
  */
-export const offboardUser = async (req: Request, res: Response): Promise<void> => {
+export const offboardUser = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { userId, reason, notes } = req.body;
 
@@ -477,10 +508,32 @@ export const offboardUser = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
+    if (
+      req.user?.role === 'PERMANENT_STAFF' &&
+      (user.role !== 'INTERN' || user.supervisorId !== req.user.userId)
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'You can only reactivate interns registered under your supervision.',
+      });
+      return;
+    }
+
     if (user.role === 'ADMIN') {
       res.status(400).json({
         success: false,
         message: 'Administrators cannot be offboarded through this workflow.',
+      });
+      return;
+    }
+
+    if (
+      req.user?.role === 'PERMANENT_STAFF' &&
+      (user.role !== 'INTERN' || user.supervisorId !== req.user.userId)
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'You can only offboard interns registered under your supervision.',
       });
       return;
     }
@@ -525,7 +578,7 @@ export const offboardUser = async (req: Request, res: Response): Promise<void> =
  * @route   POST /api/handover/reactivate
  * @access  Private (Admin)
  */
-export const reactivateUser = async (req: Request, res: Response): Promise<void> => {
+export const reactivateUser = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { userId } = req.body;
 
@@ -540,6 +593,17 @@ export const reactivateUser = async (req: Request, res: Response): Promise<void>
 
     if (!user) {
       res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+
+    if (
+      req.user?.role === 'PERMANENT_STAFF' &&
+      (user.role !== 'INTERN' || user.supervisorId !== req.user.userId)
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'You can only reactivate interns registered under your supervision.',
+      });
       return;
     }
 

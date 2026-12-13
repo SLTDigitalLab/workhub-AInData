@@ -27,6 +27,7 @@ import {
 } from '../../components/common';
 import { useAuth } from '../../hooks/useAuth';
 import { ADMIN_NAVIGATION } from '../../config/adminNavigation';
+import { STAFF_NAVIGATION } from '../../config/staffNavigation';
 import { AddUserDrawer } from './components/AddUserDrawer';
 import { UserDetailsDrawer } from './components/UserDetailsDrawer';
 import type { ManagedUser } from '../../types/userManagement.types';
@@ -182,7 +183,7 @@ export default function UserManagementPage() {
   const userDisplay: UserDisplayInfo = {
     name: user?.fullName || 'Akila Liyanage',
     email: user?.email || 'admin@aidata.com',
-    roleLabel: 'Administrator',
+    roleLabel: user?.role === 'PERMANENT_STAFF' ? 'Supervisor' : 'Administrator',
   };
 
   const handleLogout = async () => {
@@ -200,11 +201,11 @@ export default function UserManagementPage() {
 
   return (
     <DashboardLayout
-      navigation={ADMIN_NAVIGATION}
+      navigation={user?.role === 'PERMANENT_STAFF' ? STAFF_NAVIGATION : ADMIN_NAVIGATION}
       user={userDisplay}
       notificationsCount={2}
       onNotificationClick={() => { }}
-      onProfileClick={() => navigate('/admin/profile')}
+      onProfileClick={() => navigate(user?.role === 'PERMANENT_STAFF' ? '/staff/profile' : '/admin/profile')}
       onLogoutClick={handleLogout}
     >
       {/* ── Page Header ────────────────────────────────────────── */}
@@ -212,7 +213,10 @@ export default function UserManagementPage() {
         title="User Management"
         description="Create, review and manage programme user accounts from one centralized workspace."
         breadcrumbs={[
-          { label: 'Administration', path: '/admin/dashboard' },
+          {
+            label: user?.role === 'PERMANENT_STAFF' ? 'Staff Workspace' : 'Administration',
+            path: user?.role === 'PERMANENT_STAFF' ? '/staff/dashboard' : '/admin/dashboard',
+          },
           { label: 'User Management' },
         ]}
         badge={<Badge variant="blue">Administrator</Badge>}
@@ -449,19 +453,21 @@ export default function UserManagementPage() {
 
             {/* Filter Controls Group */}
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Category Filter */}
-              <div className="flex-1 sm:flex-initial min-w-[140px]">
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full h-10 px-3 text-xs font-medium rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-white)] text-[var(--color-brand-navy)] focus:outline-hidden focus:border-[var(--color-brand-blue)] focus:ring-2 focus:ring-[var(--color-brand-blue)]/20 transition-all shadow-2xs cursor-pointer"
-                  aria-label="Filter by user category"
-                >
-                  <option value="ALL">All Categories</option>
-                  <option value="PERMANENT_STAFF">Permanent Staff</option>
-                  <option value="INTERN">Intern</option>
-                </select>
-              </div>
+              {/* Category Filter (Admin only) */}
+              {user?.role !== 'PERMANENT_STAFF' && (
+                <div className="flex-1 sm:flex-initial min-w-[140px]">
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="w-full h-10 px-3 text-xs font-medium rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-white)] text-[var(--color-brand-navy)] focus:outline-hidden focus:border-[var(--color-brand-blue)] focus:ring-2 focus:ring-[var(--color-brand-blue)]/20 transition-all shadow-2xs cursor-pointer"
+                    aria-label="Filter by user category"
+                  >
+                    <option value="ALL">All Categories</option>
+                    <option value="PERMANENT_STAFF">Permanent Staff</option>
+                    <option value="INTERN">Intern</option>
+                  </select>
+                </div>
+              )}
 
               {/* Status Filter */}
               <div className="flex-1 sm:flex-initial min-w-[130px]">
@@ -480,20 +486,22 @@ export default function UserManagementPage() {
                 </select>
               </div>
 
-              {/* Employment Type Filter */}
-              <div className="flex-1 sm:flex-initial min-w-[140px]">
-                <select
-                  value={employmentFilter}
-                  onChange={(e) => setEmploymentFilter(e.target.value)}
-                  className="w-full h-10 px-3 text-xs font-medium rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-white)] text-[var(--color-brand-navy)] focus:outline-hidden focus:border-[var(--color-brand-blue)] focus:ring-2 focus:ring-[var(--color-brand-blue)]/20 transition-all shadow-2xs cursor-pointer"
-                  aria-label="Filter by employment type"
-                >
-                  <option value="ALL">All Employment Types</option>
-                  <option value="Permanent">Permanent</option>
-                  <option value="Contract Based">Contract Based</option>
-                  <option value="Freelance">Freelance</option>
-                </select>
-              </div>
+              {/* Employment Type Filter (Admin only) */}
+              {user?.role !== 'PERMANENT_STAFF' && (
+                <div className="flex-1 sm:flex-initial min-w-[140px]">
+                  <select
+                    value={employmentFilter}
+                    onChange={(e) => setEmploymentFilter(e.target.value)}
+                    className="w-full h-10 px-3 text-xs font-medium rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-white)] text-[var(--color-brand-navy)] focus:outline-hidden focus:border-[var(--color-brand-blue)] focus:ring-2 focus:ring-[var(--color-brand-blue)]/20 transition-all shadow-2xs cursor-pointer"
+                    aria-label="Filter by employment type"
+                  >
+                    <option value="ALL">All Employment Types</option>
+                    <option value="Permanent">Permanent</option>
+                    <option value="Contract Based">Contract Based</option>
+                    <option value="Freelance">Freelance</option>
+                  </select>
+                </div>
+              )}
 
               {/* Department Filter (Placeholder) */}
               <div className="flex-1 sm:flex-initial min-w-[140px]">
@@ -553,7 +561,9 @@ export default function UserManagementPage() {
                   <th scope="col" className="py-3 px-4">User ID</th>
                   <th scope="col" className="py-3 px-4">User Type</th>
                   <th scope="col" className="py-3 px-4">Role / Professional Role</th>
-                  <th scope="col" className="py-3 px-4">Employment Type</th>
+                  {user?.role !== 'PERMANENT_STAFF' && (
+                    <th scope="col" className="py-3 px-4">Employment Type</th>
+                  )}
                   <th scope="col" className="py-3 px-4">Phone Number</th>
                   <th scope="col" className="py-3 px-4">Email</th>
                   <th scope="col" className="py-3 px-4">Verification Status</th>
@@ -612,9 +622,11 @@ export default function UserManagementPage() {
                         </Badge>
                       </td>
                       <td className="py-3 px-4">{u.professionalRole}</td>
-                      <td className="py-3 px-4">
-                        {u.category === 'PERMANENT_STAFF' ? u.department : '—'}
-                      </td>
+                      {user?.role !== 'PERMANENT_STAFF' && (
+                        <td className="py-3 px-4">
+                          {u.category === 'PERMANENT_STAFF' ? u.department : '—'}
+                        </td>
+                      )}
                       <td className="py-3 px-4 font-mono">{u.phoneNumber}</td>
                       <td className="py-3 px-4 truncate max-w-[150px]" title={u.email}>{u.email}</td>
                       <td className="py-3 px-4">{getStatusBadge(u.accountStatus)}</td>

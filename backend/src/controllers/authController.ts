@@ -4,6 +4,7 @@ import User, { UserRole } from '../models/User';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { generateNextUserId } from './userController';
 import { createKeycloakUser, loginWithKeycloak, getSecureApiToken } from '../utils/keycloakService';
+import { sendEmail } from '../utils/emailService';
 
 /**
  * Generate JWT Token helper
@@ -123,6 +124,11 @@ export const formatUserResponse = (user: any) => ({
   department: user.department || 'AI & Data Team',
   employmentType: user.employmentType || '',
   internRole: user.internRole || '',
+  inspNumber: user.inspNumber || '',
+  internshipStartDate: user.internshipStartDate || '',
+  internshipEndDate: user.internshipEndDate || '',
+  supervisorId: user.supervisorId || '',
+  supervisorName: user.supervisorName || '',
   accountStatus: user.accountStatus || 'ACTIVE',
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
@@ -569,6 +575,10 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       role,
       employmentType,
       internRole,
+      inspNumber,
+      internshipStartDate,
+      internshipEndDate,
+      supervisorId,
       designation,
       department,
     } = req.body;
@@ -597,6 +607,54 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         message: 'Password must be at least 6 characters long',
       });
       return;
+    }
+
+    let resolvedSupervisorId: string | undefined;
+    let resolvedSupervisorName: string | undefined;
+
+    if (role === 'INTERN') {
+      if (!inspNumber || !String(inspNumber).trim()) {
+        res.status(400).json({
+          success: false,
+          message: 'SLT InSP Number is required for Intern registration (e.g. InSP/2026/9276/436).',
+        });
+        return;
+      }
+      if (!internshipStartDate || !internshipEndDate) {
+        res.status(400).json({
+          success: false,
+          message: 'Internship Start Date and End Date are required for Intern registration.',
+        });
+        return;
+      }
+      if (new Date(internshipEndDate) <= new Date(internshipStartDate)) {
+        res.status(400).json({
+          success: false,
+          message: 'Internship End Date must be after the Start Date.',
+        });
+        return;
+      }
+      if (!supervisorId || !String(supervisorId).trim()) {
+        res.status(400).json({
+          success: false,
+          message: 'Please select your Supervisor before registering.',
+        });
+        return;
+      }
+      const supervisor = await User.findOne({
+        userId: String(supervisorId).trim(),
+        role: 'PERMANENT_STAFF',
+        accountStatus: 'ACTIVE',
+      }).lean();
+      if (!supervisor) {
+        res.status(400).json({
+          success: false,
+          message: 'Selected Supervisor was not found or is not active.',
+        });
+        return;
+      }
+      resolvedSupervisorId = supervisor.userId;
+      resolvedSupervisorName = supervisor.fullName;
     }
 
     const cleanPhone = normalizePhoneNumber(phoneNumber);
@@ -691,8 +749,13 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
           password: password.trim(),
           role: role as UserRole,
           designation: designation ? designation.trim() : (internRole ? internRole.trim() : (role === 'PERMANENT_STAFF' ? 'Staff Member' : 'Intern Trainee')),
-          employmentType: employmentType ? employmentType.trim() : undefined,
+          employmentType: role === 'PERMANENT_STAFF' ? (employmentType ? employmentType.trim() : 'Permanent') : undefined,
           internRole: internRole ? internRole.trim() : undefined,
+          inspNumber: role === 'INTERN' && inspNumber ? String(inspNumber).trim() : undefined,
+          internshipStartDate: role === 'INTERN' && internshipStartDate ? String(internshipStartDate).trim() : undefined,
+          internshipEndDate: role === 'INTERN' && internshipEndDate ? String(internshipEndDate).trim() : undefined,
+          supervisorId: resolvedSupervisorId,
+          supervisorName: resolvedSupervisorName,
           department: department ? department.trim() : 'AI & Data Team',
           accountStatus: 'PENDING',
         });
@@ -737,6 +800,13 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       lastName,
       password,
     }).catch((kcErr) => console.error('Keycloak sync warning during registration:', kcErr));
+
+    await sendEmail({
+      to: cleanEmail,
+      subject: 'Registration received - AI & Data Programme',
+      heading: 'Registration submitted',
+      text: `Hello ${fullName.trim()},\n\nYour registration has been received. Your account is pending administrator or supervisor approval.\n\nUser ID: ${newUser.userId}`,
+    });
 
     res.status(201).json({
       success: true,
@@ -1021,5 +1091,35 @@ export const handleSignupRoute = async (req: Request, res: Response): Promise<vo
     res.status(500).json({ error: 'Internal server error during Keycloak signup' });
   }
 };
+
+/**
+ * @desc    Get active staff supervisors for intern registration dropdown
+ * @route   GET /api/auth/supervisors
+ * @access  Public
+ */
+export const getSupervisors = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const supervisors = await User.find({
+      role: 'PERMANENT_STAFF',
+      accountStatus: 'ACTIVE',
+    })
+      .select('userId fullName designation department')
+      .sort({ fullName: 1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      count: supervisors.length,
+      supervisors,
+    });
+  } catch (error: any) {
+    console.error('Error fetching supervisors:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve supervisors',
+    });
+  }
+};
+
 
 

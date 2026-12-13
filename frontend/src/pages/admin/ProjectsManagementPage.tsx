@@ -40,6 +40,7 @@ import {
 } from '../../components/common';
 import { useAuth } from '../../hooks/useAuth';
 import { ADMIN_NAVIGATION } from '../../config/adminNavigation';
+import { STAFF_NAVIGATION } from '../../config/staffNavigation';
 import { AddProjectDrawer } from './components/AddProjectDrawer';
 import { ProjectDetailsDrawer } from './components/ProjectDetailsDrawer';
 import { EditProjectDrawer } from './components/EditProjectDrawer';
@@ -211,7 +212,7 @@ export default function ProjectsManagementPage() {
   const userDisplay: UserDisplayInfo = {
     name: user?.fullName || 'Akila Liyanage',
     email: user?.email || 'admin@aidata.com',
-    roleLabel: 'Administrator',
+    roleLabel: user?.role === 'PERMANENT_STAFF' ? 'Supervisor' : 'Administrator',
   };
 
   const handleLogout = async () => {
@@ -247,11 +248,11 @@ export default function ProjectsManagementPage() {
 
   return (
     <DashboardLayout
-      navigation={ADMIN_NAVIGATION}
+      navigation={user?.role === 'PERMANENT_STAFF' ? STAFF_NAVIGATION : ADMIN_NAVIGATION}
       user={userDisplay}
       notificationsCount={1}
       onNotificationClick={() => {}}
-      onProfileClick={() => navigate('/admin/profile')}
+      onProfileClick={() => navigate(user?.role === 'PERMANENT_STAFF' ? '/staff/profile' : '/admin/profile')}
       onLogoutClick={handleLogout}
     >
       {/* ── Page Header ────────────────────────────────────────── */}
@@ -259,7 +260,10 @@ export default function ProjectsManagementPage() {
         title="Projects Management"
         description="Create, monitor, and manage AI & Data programme projects, track work-item progress, and inspect technical specifications."
         breadcrumbs={[
-          { label: 'Administration', path: '/admin/dashboard' },
+          {
+            label: user?.role === 'PERMANENT_STAFF' ? 'Staff Workspace' : 'Administration',
+            path: user?.role === 'PERMANENT_STAFF' ? '/staff/dashboard' : '/admin/dashboard',
+          },
           { label: 'Projects Management' },
         ]}
         badge={<Badge variant="blue">Programme Projects</Badge>}

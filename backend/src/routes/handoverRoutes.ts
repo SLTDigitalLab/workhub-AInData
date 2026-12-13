@@ -9,9 +9,9 @@ import { protect, authorize } from '../middleware/authMiddleware';
 
 const router = Router();
 
-// All handover and offboarding management routes are protected and strictly accessible by Administrators
+// All handover and offboarding management routes are accessible by Administrators and Staff Supervisors
 router.use(protect);
-router.use(authorize('ADMIN'));
+router.use(authorize('ADMIN', 'PERMANENT_STAFF'));
 
 router.get('/summary', getHandoverSummary);
 router.post('/reassign', reassignWork);

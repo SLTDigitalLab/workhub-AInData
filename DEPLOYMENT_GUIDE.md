@@ -82,6 +82,14 @@ BACKEND_KEYCLOAK_URL=https://idp.sltdigitallab.lk
 BACKEND_KEYCLOAK_REALM=ai-data-pipeline
 KEYCLOAK_SERVICE_ACCOUNT_CLIENT=backend-client
 KEYCLOAK_SERVICE_ACCOUNT_SECRET=tmcqtZzgu8Yca0LwEQH0A6qxOjdIc6Ij
+
+# Email Notifications (SMTP)
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=no-reply@yourdomain.com
+SMTP_PASS=replace-with-smtp-password
+SMTP_FROM="AI & Data Programme <no-reply@yourdomain.com>"
 ```
 
 ### Frontend (`frontend/.env.production`):

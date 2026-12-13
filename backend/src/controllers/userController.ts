@@ -3,6 +3,7 @@ import User, { UserRole, AccountStatus } from '../models/User';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { normalizePhoneNumber } from './authController';
 import { appCache } from '../utils/cache';
+import { sendEmail } from '../utils/emailService';
 
 /**
  * Helper to generate next unique User ID based on Role
@@ -59,7 +60,9 @@ export const generateNextUserId = async (role: UserRole): Promise<string> => {
 export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { role, status, search } = req.query;
-    const cacheKey = `users_${role || 'ALL'}_${status || 'ALL'}_${search || ''}`;
+    const requesterRole = req.user?.role || 'UNKNOWN';
+    const requesterUserId = req.user?.userId || '';
+    const cacheKey = `users_${requesterRole}_${requesterUserId}_${role || 'ALL'}_${status || 'ALL'}_${search || ''}`;
 
     const cachedData = appCache.get<any>(cacheKey);
     if (cachedData) {
@@ -69,7 +72,11 @@ export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void
 
     const query: Record<string, unknown> = {};
 
-    if (role && role !== 'ALL') {
+    // Supervisors (PERMANENT_STAFF) ONLY see their own supervised interns — never other staff or admins
+    if (requesterRole === 'PERMANENT_STAFF') {
+      query.role = 'INTERN';
+      query.supervisorId = requesterUserId;
+    } else if (role && role !== 'ALL') {
       query.role = role;
     }
 
@@ -88,12 +95,17 @@ export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void
       ];
     }
 
+    const statsQuery: Record<string, unknown> =
+      requesterRole === 'PERMANENT_STAFF'
+        ? { role: 'INTERN', supervisorId: requesterUserId }
+        : {};
+
     const [users, allUsersForStats] = await Promise.all([
       User.find(query)
         .select('-password -otpCode -otpExpiresAt -resetPasswordOtp -resetPasswordExpiresAt')
         .sort({ createdAt: -1 })
         .lean(),
-      User.find({}, 'role').lean(),
+      User.find(statsQuery, 'role').lean(),
     ]);
 
     // Calculate role distribution stats directly in memory
@@ -153,6 +165,15 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
+    // Supervisors (PERMANENT_STAFF) can only manually add Interns under their own supervision
+    if (req.user?.role === 'PERMANENT_STAFF' && role !== 'INTERN') {
+      res.status(403).json({
+        success: false,
+        message: 'Supervisors can only add Interns under their supervision. Only Administrators can create Staff or Admin accounts.',
+      });
+      return;
+    }
+
     const cleanPhone = normalizePhoneNumber(phoneNumber);
     const cleanEmail = email.toLowerCase().trim();
 
@@ -198,6 +219,9 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
           designation: designation ? designation.trim() : (role === 'PERMANENT_STAFF' ? 'Staff Member' : role === 'INTERN' ? 'Intern Trainee' : 'Administrator'),
           department: department ? department.trim() : 'AI & Data Team',
           accountStatus: (accountStatus as AccountStatus) || 'ACTIVE',
+          ...(req.user?.role === 'PERMANENT_STAFF' && role === 'INTERN'
+            ? { supervisorId: req.user.userId, supervisorName: req.user.fullName }
+            : {}),
         });
 
         await newUser.save();
@@ -319,6 +343,23 @@ export const updateUser = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
+    if (req.user?.role === 'PERMANENT_STAFF') {
+      if (user.role !== 'INTERN' || user.supervisorId !== req.user.userId) {
+        res.status(403).json({
+          success: false,
+          message: 'You can only update interns registered under your supervision.',
+        });
+        return;
+      }
+      if (role && role !== 'INTERN') {
+        res.status(403).json({
+          success: false,
+          message: 'Only Administrators can change user roles to Staff or Admin.',
+        });
+        return;
+      }
+    }
+
     if (fullName) user.fullName = fullName.trim();
     if (phoneNumber) user.phoneNumber = phoneNumber.trim();
     if (email) user.email = email.toLowerCase().trim();
@@ -377,6 +418,21 @@ export const deleteUser = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
+    if (req.user?.role === 'PERMANENT_STAFF') {
+      const targetUser = await User.findById(id).lean();
+      if (!targetUser) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+      }
+      if (targetUser.role !== 'INTERN' || targetUser.supervisorId !== req.user.userId) {
+        res.status(403).json({
+          success: false,
+          message: 'You can only delete interns registered under your supervision.',
+        });
+        return;
+      }
+    }
+
     const user = await User.findByIdAndDelete(id);
 
     if (!user) {
@@ -433,6 +489,17 @@ export const toggleUserStatus = async (req: AuthRequest, res: Response): Promise
       return;
     }
 
+    if (
+      req.user?.role === 'PERMANENT_STAFF' &&
+      (user.role !== 'INTERN' || user.supervisorId !== req.user.userId)
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'You can only manage status for interns registered under your supervision.',
+      });
+      return;
+    }
+
     const { status } = req.body;
 
     if (status) {
@@ -451,6 +518,22 @@ export const toggleUserStatus = async (req: AuthRequest, res: Response): Promise
 
     await user.save();
     appCache.invalidate('users');
+
+    if (user.accountStatus === 'ACTIVE') {
+      await sendEmail({
+        to: user.email,
+        subject: 'Your account has been approved',
+        heading: 'Account approved',
+        text: `Hello ${user.fullName},\n\nYour registration has been approved. You can now sign in to WorkHub.\n\nUser ID: ${user.userId}`,
+      });
+    } else if (user.accountStatus === 'REJECTED') {
+      await sendEmail({
+        to: user.email,
+        subject: 'Your registration was not approved',
+        heading: 'Registration update',
+        text: `Hello ${user.fullName},\n\nYour registration was not approved. Please contact your administrator or supervisor for more information.\n\nUser ID: ${user.userId}`,
+      });
+    }
 
     res.status(200).json({
       success: true,

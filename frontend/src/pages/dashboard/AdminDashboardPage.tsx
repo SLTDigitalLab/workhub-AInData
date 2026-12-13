@@ -37,6 +37,7 @@ import {
 import { Button, Badge, Alert, EmptyState } from '../../components/common';
 import { useAuth } from '../../hooks/useAuth';
 import { ADMIN_NAVIGATION } from '../../config/adminNavigation';
+import { STAFF_NAVIGATION } from '../../config/staffNavigation';
 import { UserDetailsDrawer } from '../admin/components/UserDetailsDrawer';
 import { AddUserDrawer } from '../admin/components/AddUserDrawer';
 import type { ManagedUser } from '../../types/userManagement.types';
@@ -154,7 +155,7 @@ export default function AdminDashboardPage() {
   const userDisplay: UserDisplayInfo = {
     name: user?.fullName || 'Akila Liyanage',
     email: user?.email || 'admin@aidata.com',
-    roleLabel: 'System Administrator',
+    roleLabel: user?.role === 'PERMANENT_STAFF' ? 'Supervisor' : 'System Administrator',
   };
 
   const handleLogout = async () => {
@@ -162,13 +163,15 @@ export default function AdminDashboardPage() {
     navigate('/login');
   };
 
+  const basePath = user?.role === 'PERMANENT_STAFF' ? '/staff' : '/admin';
+
   return (
     <DashboardLayout
-      navigation={ADMIN_NAVIGATION}
+      navigation={user?.role === 'PERMANENT_STAFF' ? STAFF_NAVIGATION : ADMIN_NAVIGATION}
       user={userDisplay}
       notificationsCount={pendingCount}
-      onNotificationClick={() => navigate('/admin/users')}
-      onProfileClick={() => navigate('/admin/profile')}
+      onNotificationClick={() => navigate(`${basePath}/users`)}
+      onProfileClick={() => navigate(`${basePath}/profile`)}
       onLogoutClick={handleLogout}
     >
       {/* ── Page Header ────────────────────────────────────────── */}
@@ -207,7 +210,7 @@ export default function AdminDashboardPage() {
               variant="primary"
               size="sm"
               leftIcon={<UserCheck className="w-4 h-4" />}
-              onClick={() => navigate('/admin/users')}
+              onClick={() => navigate(`${basePath}/users`)}
             >
               User Management
             </Button>
@@ -259,7 +262,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-3 shrink-0">
               <button
                 type="button"
-                onClick={() => navigate('/admin/users')}
+                onClick={() => navigate(`${basePath}/users`)}
                 className="px-4 py-2.5 rounded-xl bg-[var(--color-brand-blue)] text-white font-bold text-xs hover:bg-[var(--color-brand-blue-hover)] transition-all shadow-xs flex items-center gap-2 cursor-pointer hover:shadow-md active:scale-95 transform"
               >
                 <UserCheck className="w-4 h-4 text-blue-200" />
@@ -272,7 +275,7 @@ export default function AdminDashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/admin/projects')}
+                onClick={() => navigate(`${basePath}/projects`)}
                 className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs transition-all flex items-center gap-2 cursor-pointer shadow-2xs"
               >
                 <FolderKanban className="w-4 h-4 text-[var(--color-brand-green)]" />
@@ -287,7 +290,7 @@ export default function AdminDashboardPage() {
           
           {/* KPI 1: Pending Verifications */}
           <div
-            onClick={() => navigate('/admin/users')}
+            onClick={() => navigate(`${basePath}/users`)}
             className={`p-5 rounded-2xl bg-white border transition-all duration-300 transform hover:-translate-y-1 hover:shadow-md cursor-pointer ${
               pendingCount > 0 ? 'border-amber-200 bg-amber-50/30' : 'border-slate-200'
             }`}
@@ -317,7 +320,7 @@ export default function AdminDashboardPage() {
 
           {/* KPI 2: Active Team Members */}
           <div
-            onClick={() => navigate('/admin/users')}
+            onClick={() => navigate(`${basePath}/users`)}
             className="p-5 rounded-2xl bg-white border border-slate-200 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-md cursor-pointer hover:border-blue-300"
           >
             <div className="flex items-center justify-between">
@@ -344,7 +347,7 @@ export default function AdminDashboardPage() {
 
           {/* KPI 3: Programme Projects */}
           <div
-            onClick={() => navigate('/admin/projects')}
+            onClick={() => navigate(`${basePath}/projects`)}
             className="p-5 rounded-2xl bg-white border border-slate-200 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-md cursor-pointer hover:border-blue-300"
           >
             <div className="flex items-center justify-between">
@@ -370,7 +373,7 @@ export default function AdminDashboardPage() {
 
           {/* KPI 4: Work Item Delivery Rate */}
           <div
-            onClick={() => navigate('/admin/progress')}
+            onClick={() => navigate(`${basePath}/progress`)}
             className="p-5 rounded-2xl bg-white border border-slate-200 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-md cursor-pointer hover:border-blue-300"
           >
             <div className="flex items-center justify-between">
@@ -426,7 +429,7 @@ export default function AdminDashboardPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => navigate('/admin/users')}
+                  onClick={() => navigate(`${basePath}/users`)}
                   rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
                 >
                   View All Directory
@@ -536,7 +539,7 @@ export default function AdminDashboardPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => navigate('/admin/projects')}
+                  onClick={() => navigate(`${basePath}/projects`)}
                   rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
                 >
                   Manage Projects
@@ -552,7 +555,7 @@ export default function AdminDashboardPage() {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => navigate('/admin/projects')}
+                    onClick={() => navigate(`${basePath}/projects`)}
                     rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
                   >
                     Open Projects Management
@@ -638,25 +641,25 @@ export default function AdminDashboardPage() {
                     title: 'User Management',
                     desc: 'Review, verify & provision staff / interns',
                     icon: <UserCheck className="w-4 h-4 text-blue-600" />,
-                    path: '/admin/users',
+                    path: `${basePath}/users`,
                   },
                   {
                     title: 'Project Assignments',
                     desc: 'Allocate team members to project tracks',
                     icon: <Briefcase className="w-4 h-4 text-emerald-600" />,
-                    path: '/admin/assignments',
+                    path: `${basePath}/assignments`,
                   },
                   {
                     title: 'Programme Progress',
                     desc: 'Overall milestone & percentage dashboards',
                     icon: <TrendingUp className="w-4 h-4 text-sky-600" />,
-                    path: '/admin/progress',
+                    path: `${basePath}/progress`,
                   },
                   {
                     title: 'Team Work History',
                     desc: 'Inspect completed work items & records',
                     icon: <History className="w-4 h-4 text-indigo-600" />,
-                    path: '/admin/work-history',
+                    path: `${basePath}/work-history`,
                   },
                 ].map((item) => (
                   <button

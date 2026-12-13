@@ -5,13 +5,13 @@
  * Features:
  * - Dynamic Role Selection: Staff Member vs. Intern Trainee with animated selector cards
  * - Wide 2-column responsive layout for personal & professional details
- * - Staff Employment Types: Permanent, Contract Based, Freelance
- * - Intern Tracks: AI/ML, Frontend Developer, Backend Developer, QA, Business Analyst
+ * - Staff = Permanent Staff / Supervisors (no employment type selector needed)
+ * - Intern Tracks: AI/ML, Frontend Developer, Backend Developer, QA, Business Analyst + Supervisor selection
  * - User Password + Confirm Password with live validation and Show/Hide toggle
  * - Direct submission to POST /api/auth/register with auto User ID generation
  * - Smooth redirect to Pending Verification queue screen
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../config/api';
 import {
@@ -114,8 +114,11 @@ interface FormErrors {
   password?: string;
   confirmPassword?: string;
   internRole?: string;
+  inspNumber?: string;
+  internshipStartDate?: string;
+  internshipEndDate?: string;
+  supervisorId?: string;
   professionalRole?: string;
-  employmentType?: string;
 }
 
 export default function RegistrationPage() {
@@ -133,8 +136,46 @@ export default function RegistrationPage() {
 
   /* Conditional Fields */
   const [internRole, setInternRole] = useState('AI/ML');
+  const [inspNumber, setInspNumber] = useState('');
+  const [internshipStartDate, setInternshipStartDate] = useState('');
+  const [internshipEndDate, setInternshipEndDate] = useState('');
+  const [supervisorId, setSupervisorId] = useState('');
+  const [supervisors, setSupervisors] = useState<Array<{ userId: string; fullName: string; designation?: string; department?: string }>>([]);
+  const [isLoadingSupervisors, setIsLoadingSupervisors] = useState(false);
   const [professionalRole, setProfessionalRole] = useState('AI Engineer');
-  const [employmentType, setEmploymentType] = useState('Permanent');
+  const [customProfessionalRole, setCustomProfessionalRole] = useState('');
+
+  const formatMobileNumber = (value: string) => {
+    let digits = value.replace(/\D/g, '');
+
+    if (digits.startsWith('94') && digits.length > 9) {
+      digits = `0${digits.slice(2)}`;
+    }
+
+    digits = digits.slice(0, 10);
+
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)} ${digits.slice(3)}`;
+    return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+  };
+
+  useEffect(() => {
+    const fetchSupervisors = async () => {
+      setIsLoadingSupervisors(true);
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/supervisors`);
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.supervisors)) {
+          setSupervisors(data.supervisors);
+        }
+      } catch (err) {
+        console.error('Failed to load supervisors:', err);
+      } finally {
+        setIsLoadingSupervisors(false);
+      }
+    };
+    fetchSupervisors();
+  }, []);
 
   /* Validation & API states */
   const [errors, setErrors] = useState<FormErrors>({});
@@ -168,7 +209,7 @@ export default function RegistrationPage() {
     if (!mobile.trim()) {
       newErrors.mobile = 'Mobile Number is required';
     } else if (!/^(?:\+94|0)?7[0-9]{8}$/.test(mobile.replace(/\s+/g, ''))) {
-      newErrors.mobile = 'Enter a valid Sri Lankan mobile number (e.g. 0771234567)';
+      newErrors.mobile = 'Enter a valid Sri Lankan mobile number (e.g. 077 123 4567)';
     }
 
     if (!password) {
@@ -184,9 +225,24 @@ export default function RegistrationPage() {
     /* Conditional validation */
     if (userType === 'INTERN') {
       if (!internRole) newErrors.internRole = 'Please select your Intern Track';
+      if (!inspNumber.trim()) {
+        newErrors.inspNumber = 'SLT InSP Number is required (e.g. InSP/2026/9276/436)';
+      }
+      if (!internshipStartDate) {
+        newErrors.internshipStartDate = 'Internship Start Date is required';
+      }
+      if (!internshipEndDate) {
+        newErrors.internshipEndDate = 'Internship End Date is required';
+      } else if (internshipStartDate && new Date(internshipEndDate) <= new Date(internshipStartDate)) {
+        newErrors.internshipEndDate = 'End Date must be after Start Date';
+      }
+      if (!supervisorId) newErrors.supervisorId = 'Please select your Supervisor';
     } else {
-      if (!professionalRole) newErrors.professionalRole = 'Please specify your Job Title';
-      if (!employmentType) newErrors.employmentType = 'Please select your Employment Type';
+      if (!professionalRole) {
+        newErrors.professionalRole = 'Please specify your Job Title';
+      } else if (professionalRole === 'Other' && !customProfessionalRole.trim()) {
+        newErrors.professionalRole = 'Please enter your Professional Role';
+      }
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -210,9 +266,17 @@ export default function RegistrationPage() {
       email: email.trim(),
       password: password.trim(),
       role,
-      employmentType: userType === 'STAFF' ? employmentType : undefined,
+      employmentType: userType === 'STAFF' ? 'Permanent' : undefined,
       internRole: userType === 'INTERN' ? internRole : undefined,
-      designation: userType === 'STAFF' ? professionalRole : internRole,
+      inspNumber: userType === 'INTERN' ? inspNumber.trim() : undefined,
+      internshipStartDate: userType === 'INTERN' ? internshipStartDate : undefined,
+      internshipEndDate: userType === 'INTERN' ? internshipEndDate : undefined,
+      supervisorId: userType === 'INTERN' ? supervisorId : undefined,
+      designation: userType === 'STAFF'
+        ? professionalRole === 'Other'
+          ? customProfessionalRole.trim()
+          : professionalRole
+        : internRole,
     };
 
     try {
@@ -316,7 +380,6 @@ export default function RegistrationPage() {
               type="button"
               onClick={() => {
                 setUserType('STAFF');
-                clearError('employmentType');
                 clearError('professionalRole');
               }}
               className={`p-4 rounded-2xl border text-left transition-all duration-200 cursor-pointer transform hover:-translate-y-0.5 flex items-start gap-3.5 ${
@@ -335,9 +398,9 @@ export default function RegistrationPage() {
                 <Building className="w-5 h-5" />
               </div>
               <div className="space-y-0.5">
-                <span className="font-bold text-sm text-slate-900 block">Permanent Staff</span>
+                <span className="font-bold text-sm text-slate-900 block">Permanent Staff (Supervisor)</span>
                 <span className="text-[11px] text-slate-500 block leading-tight">
-                  For engineers, leads, and technical consultants
+                  For permanent engineers, leads, and intern supervisors
                 </span>
               </div>
             </button>
@@ -393,7 +456,7 @@ export default function RegistrationPage() {
                   setFullName(e.target.value);
                   clearError('fullName');
                 }}
-                placeholder="e.g. Kasun Wickramasinghe"
+                placeholder="e.g. Akila Liyanage"
                 className="w-full h-11 pl-11 pr-4 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-hidden focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-2xs"
               />
             </div>
@@ -419,7 +482,7 @@ export default function RegistrationPage() {
                     setEmail(e.target.value);
                     clearError('email');
                   }}
-                  placeholder="kasun@aidata.com"
+                  placeholder="akila@aidata.com"
                   className="w-full h-11 pl-11 pr-4 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-hidden focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-2xs"
                 />
               </div>
@@ -440,10 +503,11 @@ export default function RegistrationPage() {
                   required
                   value={mobile}
                   onChange={(e) => {
-                    setMobile(e.target.value);
+                    setMobile(formatMobileNumber(e.target.value));
                     clearError('mobile');
                   }}
-                  placeholder="0771234567"
+                  placeholder="077 123 4567"
+                  maxLength={12}
                   className="w-full h-11 pl-11 pr-4 text-xs sm:text-sm font-mono rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 placeholder:text-slate-400 placeholder:font-sans focus:bg-white focus:outline-hidden focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-2xs"
                 />
               </div>
@@ -453,33 +517,14 @@ export default function RegistrationPage() {
 
           {/* Row 3: Role Specific Tracks (2-Columns or Selectors) */}
           {userType === 'STAFF' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200">
-              {/* Staff Employment Type */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-blue-900">
-                  Employment Type <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={employmentType}
-                  onChange={(e) => {
-                    setEmploymentType(e.target.value);
-                    clearError('employmentType');
-                  }}
-                  className="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-blue-200 bg-white text-slate-900 focus:outline-hidden focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-2xs cursor-pointer"
-                >
-                  <option value="Permanent">Permanent</option>
-                  <option value="Contract Based">Contract Based</option>
-                  <option value="Freelance">Freelance</option>
-                </select>
-                {errors.employmentType && <p className="text-[11px] text-rose-600 font-semibold">{errors.employmentType}</p>}
-              </div>
-
+            <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200">
               {/* Designation / Professional Role */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-blue-900">
                   Professional Role <span className="text-rose-500">*</span>
                 </label>
                 <select
+                  required
                   value={professionalRole}
                   onChange={(e) => {
                     setProfessionalRole(e.target.value);
@@ -491,32 +536,135 @@ export default function RegistrationPage() {
                   <option value="Data Analyst">Data Analyst</option>
                   <option value="Data Scientist">Data Scientist</option>
                   <option value="Software Engineer">Software Engineer</option>
+                  <option value="Full Stack Engineer">Full Stack Engineer</option>
+                  <option value="Network Engineer">Network Engineer</option>
+                  <option value="Project Manager">Project Manager</option>
                   <option value="QA">Quality Assurance (QA)</option>
                   <option value="AI Engineer">AI Engineer</option>
+                  <option value="Other">Other</option>
                 </select>
+                {professionalRole === 'Other' && (
+                  <input
+                    type="text"
+                    required
+                    value={customProfessionalRole}
+                    onChange={(e) => {
+                      setCustomProfessionalRole(e.target.value);
+                      clearError('professionalRole');
+                    }}
+                    placeholder="Enter your professional role"
+                    className="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-blue-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-2xs"
+                  />
+                )}
                 {errors.professionalRole && <p className="text-[11px] text-rose-600 font-semibold">{errors.professionalRole}</p>}
               </div>
             </div>
           ) : (
-            <div className="p-3.5 rounded-2xl bg-purple-50/50 border border-purple-200 space-y-1.5">
-              <label className="text-xs font-bold text-purple-900">
-                Intern Focus Track <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={internRole}
-                onChange={(e) => {
-                  setInternRole(e.target.value);
-                  clearError('internRole');
-                }}
-                className="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-purple-200 bg-white text-slate-900 focus:outline-hidden focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 transition-all shadow-2xs cursor-pointer"
-              >
-                <option value="AI/ML">AI / Machine Learning Track</option>
-                <option value="Frontend Developer">Frontend Developer Track</option>
-                <option value="Backend Developer">Backend Developer Track</option>
-                <option value="QA">Quality Assurance & Testing (QA)</option>
-                <option value="Business Analyst">Business & Product Analyst</option>
-              </select>
-              {errors.internRole && <p className="text-[11px] text-rose-600 font-semibold">{errors.internRole}</p>}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-3.5 rounded-2xl bg-purple-50/50 border border-purple-200">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-purple-900">
+                  Intern Focus Track <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={internRole}
+                  onChange={(e) => {
+                    setInternRole(e.target.value);
+                    clearError('internRole');
+                  }}
+                  className="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-purple-200 bg-white text-slate-900 focus:outline-hidden focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 transition-all shadow-2xs cursor-pointer"
+                >
+                  <option value="AI/ML">AI / Machine Learning Track</option>
+                  <option value="Frontend Developer">Frontend Developer Track</option>
+                  <option value="Backend Developer">Backend Developer Track</option>
+                  <option value="QA">Quality Assurance & Testing (QA)</option>
+                  <option value="Business Analyst">Business & Product Analyst</option>
+                </select>
+                {errors.internRole && <p className="text-[11px] text-rose-600 font-semibold">{errors.internRole}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-purple-900">
+                  Assigned Supervisor (Staff) <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={supervisorId}
+                  onChange={(e) => {
+                    setSupervisorId(e.target.value);
+                    clearError('supervisorId');
+                  }}
+                  disabled={isLoadingSupervisors}
+                  className="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-purple-200 bg-white text-slate-900 focus:outline-hidden focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 transition-all shadow-2xs cursor-pointer disabled:opacity-60"
+                >
+                  <option value="">
+                    {isLoadingSupervisors
+                      ? 'Loading supervisors...'
+                      : supervisors.length === 0
+                        ? 'No active supervisors available'
+                        : 'Select your Supervisor...'}
+                  </option>
+                  {supervisors.map((sup) => (
+                    <option key={sup.userId} value={sup.userId}>
+                      {sup.fullName} {sup.designation ? `(${sup.designation})` : ''} — {sup.userId}
+                    </option>
+                  ))}
+                </select>
+                {errors.supervisorId && <p className="text-[11px] text-rose-600 font-semibold">{errors.supervisorId}</p>}
+              </div>
+
+              {/* SLT InSP Number */}
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-bold text-purple-900">
+                  SLT InSP Number <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={inspNumber}
+                  onChange={(e) => {
+                    setInspNumber(e.target.value);
+                    clearError('inspNumber');
+                  }}
+                  placeholder="InSP/2026/9276/436"
+                  className="w-full h-11 px-3.5 text-xs sm:text-sm font-mono rounded-xl border border-purple-200 bg-white text-slate-900 placeholder:text-slate-400 placeholder:font-sans focus:outline-hidden focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 transition-all shadow-2xs"
+                />
+                {errors.inspNumber && <p className="text-[11px] text-rose-600 font-semibold">{errors.inspNumber}</p>}
+              </div>
+
+              {/* Internship Start Date */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-purple-900">
+                  Internship Start Date <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={internshipStartDate}
+                  onChange={(e) => {
+                    setInternshipStartDate(e.target.value);
+                    clearError('internshipStartDate');
+                  }}
+                  className="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-purple-200 bg-white text-slate-900 focus:outline-hidden focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 transition-all shadow-2xs"
+                />
+                {errors.internshipStartDate && <p className="text-[11px] text-rose-600 font-semibold">{errors.internshipStartDate}</p>}
+              </div>
+
+              {/* Internship End Date */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-purple-900">
+                  Internship End Date <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={internshipEndDate}
+                  onChange={(e) => {
+                    setInternshipEndDate(e.target.value);
+                    clearError('internshipEndDate');
+                  }}
+                  className="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-purple-200 bg-white text-slate-900 focus:outline-hidden focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 transition-all shadow-2xs"
+                />
+                {errors.internshipEndDate && <p className="text-[11px] text-rose-600 font-semibold">{errors.internshipEndDate}</p>}
+              </div>
             </div>
           )}
 

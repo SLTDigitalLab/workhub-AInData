@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Button, Badge, Alert } from '../../../components/common';
+import { useAuth } from '../../../hooks/useAuth';
 
 export interface AddUserDrawerProps {
   isOpen: boolean;
@@ -83,7 +84,18 @@ export const AddUserDrawer: React.FC<AddUserDrawerProps> = ({
   onClose,
   onUserCreated,
 }) => {
-  const [formData, setFormData] = useState<FormState>(INITIAL_FORM_STATE);
+  const { user: currentUser } = useAuth();
+  const isSupervisor = currentUser?.role === 'PERMANENT_STAFF';
+  const [formData, setFormData] = useState<FormState>({
+    ...INITIAL_FORM_STATE,
+    category: isSupervisor ? 'INTERN' : INITIAL_FORM_STATE.category,
+  });
+
+  useEffect(() => {
+    if (isOpen && isSupervisor) {
+      setFormData((prev) => ({ ...prev, category: 'INTERN' }));
+    }
+  }, [isOpen, isSupervisor]);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusNotice, setStatusNotice] = useState<{
@@ -474,8 +486,8 @@ export const AddUserDrawer: React.FC<AddUserDrawerProps> = ({
                     }`}
                   >
                     <option value="">Select Category…</option>
-                    <option value="ADMIN">Administrator</option>
-                    <option value="PERMANENT_STAFF">Permanent Staff</option>
+                    {!isSupervisor && <option value="ADMIN">Administrator</option>}
+                    {!isSupervisor && <option value="PERMANENT_STAFF">Permanent Staff</option>}
                     <option value="INTERN">Intern</option>
                   </select>
                   {errors.category && (

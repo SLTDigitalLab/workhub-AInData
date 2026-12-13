@@ -18,10 +18,10 @@ router.get('/:id', getProjectById);
 // Work item status updates (Authenticated staff, intern, admin)
 router.patch('/:id/work-items/:workItemId/status', protect, updateWorkItemStatus);
 
-// Admin-only mutation
-router.post('/', protect, authorize('ADMIN'), createProject);
-router.put('/:id', protect, authorize('ADMIN'), updateProject);
-router.delete('/:id', protect, authorize('ADMIN'), deleteProject);
+// Admin and Staff (Supervisors) mutation
+router.post('/', protect, authorize('ADMIN', 'PERMANENT_STAFF'), createProject);
+router.put('/:id', protect, authorize('ADMIN', 'PERMANENT_STAFF'), updateProject);
+router.delete('/:id', protect, authorize('ADMIN', 'PERMANENT_STAFF'), deleteProject);
 
 export default router;
 

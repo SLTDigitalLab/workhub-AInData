@@ -21,6 +21,11 @@ export interface IUser extends Document {
   resetPasswordExpiresAt?: Date;
   employmentType?: string;
   internRole?: string;
+  inspNumber?: string;
+  internshipStartDate?: string;
+  internshipEndDate?: string;
+  supervisorId?: string;
+  supervisorName?: string;
   offboardedAt?: Date;
   offboardReason?: string;
   offboardNotes?: string;
@@ -103,6 +108,26 @@ const UserSchema = new Schema<IUser>(
       type: String,
       trim: true,
     },
+    inspNumber: {
+      type: String,
+      trim: true,
+    },
+    internshipStartDate: {
+      type: String,
+      trim: true,
+    },
+    internshipEndDate: {
+      type: String,
+      trim: true,
+    },
+    supervisorId: {
+      type: String,
+      trim: true,
+    },
+    supervisorName: {
+      type: String,
+      trim: true,
+    },
     otpCode: {
       type: String,
       trim: true,
@@ -135,6 +160,7 @@ const UserSchema = new Schema<IUser>(
 );
 
 UserSchema.index({ role: 1, accountStatus: 1 });
+UserSchema.index({ supervisorId: 1 });
 UserSchema.index({ createdAt: -1 });
 
 // Hash password before saving if modified and present
