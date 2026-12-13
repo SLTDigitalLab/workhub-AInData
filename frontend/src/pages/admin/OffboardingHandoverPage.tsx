@@ -25,6 +25,7 @@ import {
 } from '../../components/common';
 import { useAuth } from '../../hooks/useAuth';
 import { ADMIN_NAVIGATION } from '../../config/adminNavigation';
+import { STAFF_NAVIGATION } from '../../config/staffNavigation';
 import { HandoverDrawer } from './components/HandoverDrawer';
 import { OffboardUserModal } from './components/OffboardUserModal';
 import type {
@@ -162,7 +163,7 @@ export default function OffboardingHandoverPage() {
   const userDisplay: UserDisplayInfo = {
     name: user?.fullName || 'Administrator',
     email: user?.email || 'admin@aidata.com',
-    roleLabel: 'Administrator',
+    roleLabel: user?.role === 'PERMANENT_STAFF' ? 'Supervisor' : 'Administrator',
   };
 
   const formatOffboardReason = (reason?: string) => {
@@ -182,7 +183,7 @@ export default function OffboardingHandoverPage() {
 
   return (
     <DashboardLayout
-      navigation={ADMIN_NAVIGATION}
+      navigation={user?.role === 'PERMANENT_STAFF' ? STAFF_NAVIGATION : ADMIN_NAVIGATION}
       user={userDisplay}
       onLogoutClick={logout}
       notificationsCount={stats.pendingHandoverUsersCount}

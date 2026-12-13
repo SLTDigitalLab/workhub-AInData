@@ -10,9 +10,9 @@ import { protect, authorize } from '../middleware/authMiddleware';
 
 const router = Router();
 
-// All user management routes are protected and strictly accessible by Administrators
+// Protect all user management routes
 router.use(protect);
-router.use(authorize('ADMIN'));
+router.use(authorize('ADMIN', 'PERMANENT_STAFF'));
 
 router.route('/')
   .get(getAllUsers)

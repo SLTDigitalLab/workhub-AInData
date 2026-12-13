@@ -46,6 +46,7 @@ import {
 } from '../../components/common';
 import { useAuth } from '../../hooks/useAuth';
 import { ADMIN_NAVIGATION } from '../../config/adminNavigation';
+import { STAFF_NAVIGATION } from '../../config/staffNavigation';
 import {
   TeamWorkHistoryDetailsDrawer,
   formatDisplayDate,
@@ -215,7 +216,7 @@ export default function TeamWorkHistoryPage() {
   const userDisplay: UserDisplayInfo = {
     name: user?.fullName || 'Administrator',
     email: user?.email || 'admin@aidata.com',
-    roleLabel: 'Administrator',
+    roleLabel: user?.role === 'PERMANENT_STAFF' ? 'Supervisor' : 'Administrator',
   };
 
   const handleLogout = async () => {
@@ -426,11 +427,11 @@ export default function TeamWorkHistoryPage() {
 
   return (
     <DashboardLayout
-      navigation={ADMIN_NAVIGATION}
+      navigation={user?.role === 'PERMANENT_STAFF' ? STAFF_NAVIGATION : ADMIN_NAVIGATION}
       user={userDisplay}
       notificationsCount={2}
       onNotificationClick={() => {}}
-      onProfileClick={() => navigate('/admin/profile')}
+      onProfileClick={() => navigate(user?.role === 'PERMANENT_STAFF' ? '/staff/profile' : '/admin/profile')}
       onLogoutClick={handleLogout}
     >
       {/* ── Page Header ────────────────────────────────────────── */}
@@ -438,7 +439,10 @@ export default function TeamWorkHistoryPage() {
         title="Team Work History"
         description="Review completed work and contribution history across programme projects and team members."
         breadcrumbs={[
-          { label: 'Administration', path: '/admin/dashboard' },
+          {
+            label: user?.role === 'PERMANENT_STAFF' ? 'Staff Workspace' : 'Administration',
+            path: user?.role === 'PERMANENT_STAFF' ? '/staff/dashboard' : '/admin/dashboard',
+          },
           { label: 'Team Work History' },
         ]}
         badge={<Badge variant="blue">Admin</Badge>}

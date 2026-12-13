@@ -11,6 +11,7 @@ import {
   updateProfile,
   forgotPassword,
   resetPassword,
+  getSupervisors,
 } from '../controllers/authController';
 import { protect } from '../middleware/authMiddleware';
 
@@ -32,7 +33,8 @@ router.post('/reset-password', resetPassword);
 // Fallback password login route
 router.post('/login', loginUser);
 
-// Public self-registration route
+// Public self-registration & supervisors list
+router.get('/supervisors', getSupervisors);
 router.post('/register', registerUser);
 
 // Protected routes

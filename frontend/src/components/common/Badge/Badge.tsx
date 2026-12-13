@@ -54,7 +54,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
     },
     ref
   ) => {
-    const { container, dot: dotBg } = variantStyles[variant];
+    const { container, dot: dotBg } = variantStyles[variant] || variantStyles.neutral;
 
     return (
       <span

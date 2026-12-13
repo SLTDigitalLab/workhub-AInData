@@ -43,54 +43,7 @@ import {
   type StaffHistoryRecord,
 } from './components/StaffWorkHistoryDetailsDrawer';
 
-const STAFF_NAVIGATION: NavSection[] = [
-  {
-    title: 'Staff Workspace',
-    items: [
-      {
-        id: 'staff-overview',
-        label: 'Staff Dashboard',
-        path: '/staff/dashboard',
-        icon: <LayoutDashboard className="w-4 h-4" />,
-      },
-      {
-        id: 'staff-projects',
-        label: 'Assigned Projects',
-        path: '/staff/projects',
-        icon: <FolderKanban className="w-4 h-4" />,
-      },
-      {
-        id: 'staff-work-items',
-        label: 'My Work Items',
-        path: '/staff/work-items',
-        icon: <CheckSquare className="w-4 h-4" />,
-      },
-    ],
-  },
-  {
-    title: 'Progress & Records',
-    items: [
-      {
-        id: 'staff-progress',
-        label: 'Work Progress',
-        path: '/staff/progress',
-        icon: <TrendingUp className="w-4 h-4" />,
-      },
-      {
-        id: 'staff-history',
-        label: 'Work History',
-        path: '/staff/work-history',
-        icon: <History className="w-4 h-4" />,
-      },
-      {
-        id: 'staff-profile',
-        label: 'My Profile',
-        path: '/staff/profile',
-        icon: <User className="w-4 h-4" />,
-      },
-    ],
-  },
-];
+import { STAFF_NAVIGATION } from '../../config/staffNavigation';
 
 export default function StaffWorkHistoryPage() {
   const { user, logout } = useAuth();

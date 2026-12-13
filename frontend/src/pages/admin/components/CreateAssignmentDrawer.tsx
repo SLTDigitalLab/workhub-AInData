@@ -7,8 +7,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Button, Alert } from '../../../components/common';
-
-const API_BASE_URL = 'http://localhost:5000/api';
+import { API_BASE_URL } from '../../../config/api';
+import { useAuth } from '../../../hooks/useAuth';
 
 export interface CreateAssignmentDrawerProps {
   isOpen: boolean;
@@ -76,6 +76,7 @@ export const CreateAssignmentDrawer: React.FC<CreateAssignmentDrawerProps> = ({
   onAssignmentCreated,
   defaultProjectId,
 }) => {
+  const { user: currentUser } = useAuth();
   const [formData, setFormData] = useState<AssignmentFormState>(INITIAL_ASSIGNMENT_FORM);
   const [errors, setErrors] = useState<AssignmentFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -126,12 +127,16 @@ export const CreateAssignmentDrawer: React.FC<CreateAssignmentDrawerProps> = ({
     loadDropdownData();
   }, [isOpen]);
 
-  // Sync defaultProjectId if provided
+  // Sync defaultProjectId / supervisor defaults if provided
   useEffect(() => {
-    if (isOpen && defaultProjectId) {
-      setFormData((prev) => ({ ...prev, projectId: defaultProjectId }));
-    }
-  }, [isOpen, defaultProjectId]);
+    if (!isOpen) return;
+    const isSup = currentUser?.role === 'PERMANENT_STAFF';
+    setFormData((prev) => ({
+      ...prev,
+      ...(defaultProjectId ? { projectId: defaultProjectId } : {}),
+      ...(isSup ? { userCategory: 'Intern', assignmentRole: 'Intern Contributor' } : {}),
+    }));
+  }, [isOpen, defaultProjectId, currentUser?.role]);
 
   // Close on Escape key press
   useEffect(() => {
@@ -295,6 +300,9 @@ export const CreateAssignmentDrawer: React.FC<CreateAssignmentDrawerProps> = ({
       return isStaff && u.employmentType === 'Freelance' && isActive;
     }
     if (formData.userCategory === 'Intern') {
+      if (currentUser?.role === 'PERMANENT_STAFF') {
+        return isIntern && isActive && u.supervisorId === currentUser.userId;
+      }
       return isIntern && isActive;
     }
     return isActive;
@@ -423,11 +431,17 @@ export const CreateAssignmentDrawer: React.FC<CreateAssignmentDrawerProps> = ({
                     }}
                     className="w-full h-10 px-3 text-xs sm:text-sm rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-white)] text-[var(--color-brand-navy)] focus:outline-hidden focus:border-[var(--color-brand-blue)] focus:ring-2 focus:ring-[var(--color-brand-blue)]/20 transition-all shadow-2xs cursor-pointer"
                   >
-                    <option value="Permanent Staff">Permanent Staff</option>
-                    <option value="Contract Based Staff">Contract Based Staff</option>
-                    <option value="Freelance Staff">Freelance Staff</option>
-                    <option value="Intern">Intern Trainee</option>
-                    <option value="ALL">All Verified Members</option>
+                    {currentUser?.role === 'PERMANENT_STAFF' ? (
+                      <option value="Intern">My Supervised Interns</option>
+                    ) : (
+                      <>
+                        <option value="Permanent Staff">Permanent Staff</option>
+                        <option value="Contract Based Staff">Contract Based Staff</option>
+                        <option value="Freelance Staff">Freelance Staff</option>
+                        <option value="Intern">Intern Trainee</option>
+                        <option value="ALL">All Verified Members</option>
+                      </>
+                    )}
                   </select>
                 </div>
 

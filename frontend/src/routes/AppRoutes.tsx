@@ -15,11 +15,7 @@ import ProjectAssignmentsPage from '../pages/admin/ProjectAssignmentsPage';
 import ProgrammeProgressPage from '../pages/admin/ProgrammeProgressPage';
 import TeamWorkHistoryPage from '../pages/admin/TeamWorkHistoryPage';
 import OffboardingHandoverPage from '../pages/admin/OffboardingHandoverPage';
-import StaffDashboardPage from '../pages/dashboard/StaffDashboardPage';
-import StaffAssignedProjectsPage from '../pages/staff/StaffAssignedProjectsPage';
-import StaffWorkItemsPage from '../pages/staff/StaffWorkItemsPage';
-import StaffProgressPage from '../pages/staff/StaffProgressPage';
-import StaffWorkHistoryPage from '../pages/staff/StaffWorkHistoryPage';
+import StaffMyInternsPage from '../pages/staff/StaffMyInternsPage';
 import StaffProfilePage from '../pages/staff/StaffProfilePage';
 import InternDashboardPage from '../pages/dashboard/InternDashboardPage';
 import InternAssignedProjectsPage from '../pages/intern/InternAssignedProjectsPage';
@@ -123,7 +119,23 @@ export default function AppRoutes() {
         path="/staff/dashboard"
         element={
           <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
-            <StaffDashboardPage />
+            <AdminDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/staff/users"
+        element={
+          <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
+            <UserManagementPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/staff/interns"
+        element={
+          <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
+            <StaffMyInternsPage />
           </ProtectedRoute>
         }
       />
@@ -131,15 +143,31 @@ export default function AppRoutes() {
         path="/staff/projects"
         element={
           <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
-            <StaffAssignedProjectsPage />
+            <ProjectsManagementPage />
           </ProtectedRoute>
         }
       />
       <Route
-        path="/staff/work-items"
+        path="/staff/manage-projects"
         element={
           <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
-            <StaffWorkItemsPage />
+            <ProjectsManagementPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/staff/assignments"
+        element={
+          <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
+            <ProjectAssignmentsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/staff/offboarding"
+        element={
+          <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
+            <OffboardingHandoverPage />
           </ProtectedRoute>
         }
       />
@@ -147,7 +175,7 @@ export default function AppRoutes() {
         path="/staff/progress"
         element={
           <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
-            <StaffProgressPage />
+            <ProgrammeProgressPage />
           </ProtectedRoute>
         }
       />
@@ -155,7 +183,7 @@ export default function AppRoutes() {
         path="/staff/work-history"
         element={
           <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
-            <StaffWorkHistoryPage />
+            <TeamWorkHistoryPage />
           </ProtectedRoute>
         }
       />
@@ -171,7 +199,7 @@ export default function AppRoutes() {
         path="/staff/*"
         element={
           <ProtectedRoute allowedRoles={['PERMANENT_STAFF']}>
-            <StaffDashboardPage />
+            <AdminDashboardPage />
           </ProtectedRoute>
         }
       />

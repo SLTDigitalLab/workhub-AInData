@@ -22,6 +22,11 @@ export interface AuthUser {
   department?: string;
   employmentType?: string;
   internRole?: string;
+  inspNumber?: string;
+  internshipStartDate?: string;
+  internshipEndDate?: string;
+  supervisorId?: string;
+  supervisorName?: string;
   accountStatus?: string;
   mustChangePassword?: boolean;
   isActivated?: boolean;
