@@ -161,12 +161,14 @@ export const createAssignment = async (req: AuthRequest, res: Response): Promise
     project.assignedMembersCount = await Assignment.countDocuments({ projectId: project.projectId });
     await project.save();
 
-    await sendEmail({
-      to: user.email,
-      subject: `Project assigned: ${project.name}`,
-      heading: 'New project assignment',
-      text: `Hello ${user.fullName},\n\nYou have been assigned to the project "${project.name}" as ${assignmentRole}.\n\nStart Date: ${startDate}${expectedEndDate ? `\nEnd Date: ${expectedEndDate}` : ''}`,
-    });
+    if (user.role === 'INTERN') {
+      await sendEmail({
+        to: user.email,
+        subject: `Project assigned: ${project.name}`,
+        heading: 'New project assignment',
+        text: `Hello ${user.fullName},\n\nYou have been assigned to the project "${project.name}".\n\nIntern Role: ${user.internRole || 'Not specified'}\nInSP Number: ${user.inspNumber || 'Not specified'}\nInternship Period: ${user.internshipStartDate || 'Not specified'} to ${user.internshipEndDate || 'Not specified'}\nSupervisor: ${user.supervisorName || 'Not specified'}\nAssignment Role: ${assignmentRole}\nAssignment Start Date: ${startDate}${expectedEndDate ? `\nAssignment End Date: ${expectedEndDate}` : ''}`,
+      });
+    }
 
     // Invalidate caches
     appCache.invalidate('assignments');

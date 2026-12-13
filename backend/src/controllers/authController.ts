@@ -801,12 +801,14 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       password,
     }).catch((kcErr) => console.error('Keycloak sync warning during registration:', kcErr));
 
-    await sendEmail({
-      to: cleanEmail,
-      subject: 'Registration received - AI & Data Programme',
-      heading: 'Registration submitted',
-      text: `Hello ${fullName.trim()},\n\nYour registration has been received. Your account is pending administrator or supervisor approval.\n\nUser ID: ${newUser.userId}`,
-    });
+    if (newUser.role === 'INTERN') {
+      await sendEmail({
+        to: cleanEmail,
+        subject: 'Registration received - AI & Data Programme',
+        heading: 'Registration submitted',
+        text: `Hello ${fullName.trim()},\n\nYour intern registration has been received. Your account is pending supervisor or administrator approval.\n\nUser ID: ${newUser.userId}\nIntern Role: ${newUser.internRole || 'Not specified'}\nInSP Number: ${newUser.inspNumber || 'Not specified'}\nInternship Period: ${newUser.internshipStartDate || 'Not specified'} to ${newUser.internshipEndDate || 'Not specified'}\nSupervisor: ${newUser.supervisorName || 'Not specified'}`,
+      });
+    }
 
     res.status(201).json({
       success: true,
