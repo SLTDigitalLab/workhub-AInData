@@ -519,19 +519,19 @@ export const toggleUserStatus = async (req: AuthRequest, res: Response): Promise
     await user.save();
     appCache.invalidate('users');
 
-    if (user.accountStatus === 'ACTIVE') {
+    if (user.role === 'INTERN' && user.accountStatus === 'ACTIVE') {
       await sendEmail({
         to: user.email,
         subject: 'Your account has been approved',
         heading: 'Account approved',
-        text: `Hello ${user.fullName},\n\nYour registration has been approved. You can now sign in to WorkHub.\n\nUser ID: ${user.userId}`,
+        text: `Hello ${user.fullName},\n\nYour intern registration has been approved. You can now sign in to WorkHub.\n\nUser ID: ${user.userId}\nIntern Role: ${user.internRole || 'Not specified'}\nInSP Number: ${user.inspNumber || 'Not specified'}\nInternship Period: ${user.internshipStartDate || 'Not specified'} to ${user.internshipEndDate || 'Not specified'}\nSupervisor: ${user.supervisorName || 'Not specified'}`,
       });
-    } else if (user.accountStatus === 'REJECTED') {
+    } else if (user.role === 'INTERN' && user.accountStatus === 'REJECTED') {
       await sendEmail({
         to: user.email,
         subject: 'Your registration was not approved',
         heading: 'Registration update',
-        text: `Hello ${user.fullName},\n\nYour registration was not approved. Please contact your administrator or supervisor for more information.\n\nUser ID: ${user.userId}`,
+        text: `Hello ${user.fullName},\n\nYour intern registration was not approved. Please contact your administrator or supervisor for more information.\n\nUser ID: ${user.userId}\nIntern Role: ${user.internRole || 'Not specified'}\nInSP Number: ${user.inspNumber || 'Not specified'}\nInternship Period: ${user.internshipStartDate || 'Not specified'} to ${user.internshipEndDate || 'Not specified'}\nSupervisor: ${user.supervisorName || 'Not specified'}`,
       });
     }
 

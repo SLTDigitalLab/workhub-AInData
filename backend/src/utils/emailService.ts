@@ -34,8 +34,8 @@ export const sendEmail = async ({
   text: string;
   heading: string;
 }): Promise<void> => {
-  if (!transporter || !smtpFrom) {
-    console.log(`Email not configured. Skipped email to ${to}: ${subject}`);
+  if (!transporter || !smtpUser || !smtpPass || !smtpFrom) {
+    console.log(`SMTP not configured. Skipped email to ${to}: ${subject}`);
     return;
   }
 
